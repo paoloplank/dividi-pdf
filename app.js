@@ -10,6 +10,9 @@ const controls = $('#controls');
 const thumbnails = $('#thumbnails');
 const rangeInput = $('#page-ranges');
 const status = $('#status');
+const mergeInput = $('#merge-files');
+const mergeDropzone = $('#merge-dropzone');
+const mergeFileList = $('#merge-file-list');
 let file = null;
 let pdfBytes = null;
 let pageCount = 0;
@@ -17,10 +20,142 @@ let selected = new Set();
 let rangeTimer;
 let outputFiles = [];
 let outputUrls = [];
+let mergeFiles = [];
+let mergeOutputUrl = null;
+let activeMode = 'split';
 
 function message(text, error = false) {
   status.textContent = text;
   status.dataset.error = String(error);
+}
+
+function setMode(mode) {
+  activeMode = mode;
+  const isSplit = mode === 'split';
+  $('#split-tab').classList.toggle('active', isSplit);
+  $('#split-tab').setAttribute('aria-selected', String(isSplit));
+  $('#merge-tab').classList.toggle('active', !isSplit);
+  $('#merge-tab').setAttribute('aria-selected', String(!isSplit));
+  $('#split-panel').hidden = !isSplit;
+  $('#merge-panel').hidden = isSplit;
+  message(isSplit ? 'Modalità Dividi PDF. Il documento resta sul tuo dispositivo.' : 'Modalità Unisci PDF. I documenti restano sul tuo dispositivo.');
+}
+
+function clearMergeResult() {
+  if (mergeOutputUrl) URL.revokeObjectURL(mergeOutputUrl);
+  mergeOutputUrl = null;
+  $('#merge-results').hidden = true;
+  $('#merge-result-list').replaceChildren();
+  $('#merge-result-detail').textContent = '';
+}
+
+function updateMergeList() {
+  clearMergeResult();
+  mergeFileList.replaceChildren();
+  mergeFiles.forEach((mergeFile, index) => {
+    const row = document.createElement('li');
+    row.className = 'merge-file';
+    const info = document.createElement('div');
+    info.className = 'merge-file-info';
+    const title = document.createElement('strong');
+    title.textContent = mergeFile.name;
+    const detail = document.createElement('small');
+    detail.textContent = `${(mergeFile.size / 1024 / 1024).toFixed(2)} MB · posizione ${index + 1}`;
+    info.append(title, detail);
+
+    const actions = document.createElement('div');
+    actions.className = 'merge-file-actions';
+    const up = document.createElement('button');
+    up.type = 'button'; up.className = 'order-button'; up.textContent = '↑';
+    up.setAttribute('aria-label', `Sposta ${mergeFile.name} in alto`);
+    up.disabled = index === 0;
+    up.addEventListener('click', () => moveMergeFile(index, -1));
+    const down = document.createElement('button');
+    down.type = 'button'; down.className = 'order-button'; down.textContent = '↓';
+    down.setAttribute('aria-label', `Sposta ${mergeFile.name} in basso`);
+    down.disabled = index === mergeFiles.length - 1;
+    down.addEventListener('click', () => moveMergeFile(index, 1));
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'remove-button'; remove.textContent = 'Rimuovi';
+    remove.setAttribute('aria-label', `Rimuovi ${mergeFile.name}`);
+    remove.addEventListener('click', () => {
+      mergeFiles.splice(index, 1);
+      updateMergeList();
+      message(mergeFiles.length ? 'Ordine dei PDF aggiornato.' : 'Aggiungi almeno due PDF da unire.');
+    });
+    actions.append(up, down, remove);
+    row.append(info, actions);
+    mergeFileList.append(row);
+  });
+  const count = mergeFiles.length;
+  $('#merge-count').textContent = count === 0 ? 'Nessun PDF selezionato' : `${count} ${count === 1 ? 'PDF selezionato' : 'PDF selezionati'}`;
+  $('#merge-pdfs').disabled = count < 2;
+}
+
+function moveMergeFile(index, direction) {
+  const target = index + direction;
+  if (target < 0 || target >= mergeFiles.length) return;
+  [mergeFiles[index], mergeFiles[target]] = [mergeFiles[target], mergeFiles[index]];
+  updateMergeList();
+  message('Ordine dei PDF aggiornato.');
+}
+
+function addMergeFiles(files) {
+  const candidates = Array.from(files || []);
+  const pdfs = candidates.filter(candidate => candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf'));
+  const rejected = candidates.length - pdfs.length;
+  if (pdfs.length) {
+    mergeFiles.push(...pdfs);
+    updateMergeList();
+  }
+  if (rejected && pdfs.length) message(`${rejected} file non PDF ignorati. ${mergeFiles.length} PDF in elenco.`, true);
+  else if (rejected) message('Seleziona file PDF. I file non PDF sono stati ignorati.', true);
+  else if (pdfs.length) message(`${mergeFiles.length} PDF in elenco. Puoi cambiarne l’ordine prima di unirli.`);
+}
+
+async function mergePdfs() {
+  if (mergeFiles.length < 2) return;
+  const button = $('#merge-pdfs');
+  button.disabled = true;
+  clearMergeResult();
+  try {
+    const { PDFDocument } = window.PDFLib;
+    const merged = await PDFDocument.create();
+    let totalPages = 0;
+    for (let i = 0; i < mergeFiles.length; i++) {
+      const sourceFile = mergeFiles[i];
+      message(`Apertura del PDF ${i + 1} di ${mergeFiles.length}: ${sourceFile.name}…`);
+      const source = await PDFDocument.load(await sourceFile.arrayBuffer());
+      const pages = await merged.copyPages(source, source.getPageIndices());
+      pages.forEach(page => merged.addPage(page));
+      totalPages += pages.length;
+    }
+    const bytes = await merged.save();
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    mergeOutputUrl = URL.createObjectURL(blob);
+    const result = document.createElement('div');
+    result.className = 'result-item';
+    const info = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = 'pdf-unito.pdf';
+    const detail = document.createElement('small');
+    detail.textContent = `${mergeFiles.length} documenti · ${totalPages} ${totalPages === 1 ? 'pagina' : 'pagine'}`;
+    info.append(title, detail);
+    const link = document.createElement('a');
+    link.className = 'download-link'; link.textContent = 'Scarica PDF';
+    link.download = 'pdf-unito.pdf'; link.href = mergeOutputUrl;
+    result.append(info, link);
+    $('#merge-result-list').replaceChildren(result);
+    $('#merge-result-detail').textContent = `${mergeFiles.length} documenti combinati in un unico file.`;
+    $('#merge-results').hidden = false;
+    message('Unione completata. Puoi scaricare il PDF risultante.');
+    $('#merge-results').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (error) {
+    console.error(error);
+    message('Unione non riuscita. Controlla che i PDF siano validi e non protetti da password.', true);
+  } finally {
+    button.disabled = mergeFiles.length < 2;
+  }
 }
 
 function parseRanges(text) {
@@ -184,6 +319,16 @@ chooser.addEventListener('click', () => input.click());
 dropzone.addEventListener('click', () => input.click());
 dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
 input.addEventListener('change', () => loadFile(input.files?.[0]));
+$('#split-tab').addEventListener('click', () => setMode('split'));
+$('#merge-tab').addEventListener('click', () => setMode('merge'));
+$('#choose-merge-files').addEventListener('click', () => mergeInput.click());
+mergeDropzone.addEventListener('click', () => mergeInput.click());
+mergeDropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); mergeInput.click(); } });
+mergeInput.addEventListener('change', () => {
+  addMergeFiles(mergeInput.files);
+  mergeInput.value = '';
+});
+$('#merge-pdfs').addEventListener('click', mergePdfs);
 rangeInput.addEventListener('input', () => { clearTimeout(rangeTimer); rangeTimer = setTimeout(syncSelectionFromRanges, 250); });
 $('#select-all').addEventListener('click', () => { selected = new Set(Array.from({ length: pageCount }, (_, i) => i + 1)); updateSelectionUI(); });
 $('#select-none').addEventListener('click', () => { selected.clear(); updateSelectionUI(); });
@@ -199,9 +344,10 @@ $('#download-zip').addEventListener('click', async () => {
 
 let dragDepth = 0;
 function containsFiles(event) { return Array.from(event.dataTransfer?.types || []).includes('Files'); }
+function activeDropzone() { return activeMode === 'merge' ? mergeDropzone : dropzone; }
 document.addEventListener('dragenter', event => {
   if (!containsFiles(event)) return;
-  event.preventDefault(); dragDepth++; dropzone.classList.add('dragover');
+  event.preventDefault(); dragDepth++; activeDropzone().classList.add('dragover');
 });
 document.addEventListener('dragover', event => {
   if (!containsFiles(event)) return;
@@ -210,11 +356,15 @@ document.addEventListener('dragover', event => {
 document.addEventListener('dragleave', event => {
   if (!containsFiles(event)) return;
   dragDepth = Math.max(0, dragDepth - 1);
-  if (dragDepth === 0) dropzone.classList.remove('dragover');
+  if (dragDepth === 0) activeDropzone().classList.remove('dragover');
 });
 document.addEventListener('drop', event => {
   if (!containsFiles(event)) return;
-  event.preventDefault(); dragDepth = 0; dropzone.classList.remove('dragover');
-  const droppedFile = Array.from(event.dataTransfer.files || []).find(candidate => candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf'));
-  if (droppedFile) loadFile(droppedFile); else message('Trascina un file PDF.', true);
+  event.preventDefault(); dragDepth = 0; activeDropzone().classList.remove('dragover');
+  const droppedFiles = Array.from(event.dataTransfer.files || []);
+  if (activeMode === 'merge') addMergeFiles(droppedFiles);
+  else {
+    const droppedFile = droppedFiles.find(candidate => candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf'));
+    if (droppedFile) loadFile(droppedFile); else message('Trascina un file PDF.', true);
+  }
 });

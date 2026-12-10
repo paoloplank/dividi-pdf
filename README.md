@@ -1,6 +1,6 @@
-# Dividi PDF in locale
+# Dividi o Unisci PDF in locale
 
-Pagina statica per dividere PDF direttamente nel browser. Non richiede PHP, account o password e non invia i documenti a un server.
+Pagina statica per dividere o unire PDF direttamente nel browser. Non richiede PHP, account o password e non invia i documenti a un server.
 
 ## Pubblicazione
 

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#174a78">
-  <meta name="description" content="Scegli le pagine dall’anteprima oppure scrivi numeri e intervalli. Il documento viene elaborato in questa scheda: non viene caricato sul server.">
-  <title>Dividi PDF in locale</title>
-  <link rel="stylesheet" href="./style.css?v=1">
+  <meta name="description" content="Dividi o unisci PDF direttamente nel browser. I documenti restano sul tuo dispositivo e non vengono caricati su un server.">
+  <title>Dividi o Unisci PDF in locale</title>
+  <link rel="stylesheet" href="./style.css?v=2">
   <script src="./pdf-lib.min.js" defer></script>
   <script src="./jszip.min.js" defer></script>
-  <script type="module" src="./app.js?v=1"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,10 +22,15 @@
   <main class="page-shell">
     <section class="welcome">
       <p class="eyebrow">STRUMENTO PDF</p>
-      <h1>Dividi PDF in locale</h1>
-      <p class="intro">Scegli le pagine dall’anteprima oppure scrivi numeri e intervalli. Il documento viene elaborato in questa scheda: non viene caricato sul server.</p>
+      <h1>Dividi o Unisci PDF in locale</h1>
+      <p class="intro">Separa le pagine che ti servono o combina più documenti in un unico PDF. Tutto viene elaborato in questa scheda: i file non vengono caricati su un server.</p>
     </section>
-    <section class="workspace" aria-label="Strumento per dividere PDF">
+    <section class="workspace" aria-label="Strumento PDF">
+      <div class="tool-tabs" role="tablist" aria-label="Operazione PDF">
+        <button id="split-tab" class="tool-tab active" type="button" role="tab" aria-selected="true" aria-controls="split-panel">Dividi PDF</button>
+        <button id="merge-tab" class="tool-tab" type="button" role="tab" aria-selected="false" aria-controls="merge-panel">Unisci PDF</button>
+      </div>
+      <section id="split-panel" class="tool-panel" role="tabpanel" aria-labelledby="split-tab">
       <header class="filebar">
         <div class="file-info"><span class="file-mark" aria-hidden="true">PDF</span><div><strong id="file-name">Nessun PDF selezionato</strong><small id="file-details">Scegli un documento per iniziare</small></div></div>
         <button id="choose-file" class="secondary" type="button">Scegli PDF</button>
@@ -47,10 +52,33 @@
         <div class="output-row"><label class="mode-field" for="split-mode">Crea un PDF per</label><select id="split-mode"><option value="pages">ogni singola pagina selezionata</option><option value="ranges">ogni pagina o intervallo indicato</option><option value="all">tutte le pagine selezionate insieme</option></select><button id="split" class="primary" type="button">Crea PDF</button></div>
         <section id="results" class="results" hidden aria-live="polite"><div class="results-heading"><div><h2>PDF pronti</h2><p id="results-count"></p></div><button id="download-zip" class="secondary" type="button">Scarica anche come ZIP</button></div><div id="result-list" class="result-list"></div></section>
       </div>
+      </section>
+      <section id="merge-panel" class="tool-panel" role="tabpanel" aria-labelledby="merge-tab" hidden>
+        <header class="filebar">
+          <div class="file-info"><span class="file-mark" aria-hidden="true">PDF</span><div><strong>Documenti da unire</strong><small>Seleziona almeno due PDF e mettili nell’ordine desiderato</small></div></div>
+          <button id="choose-merge-files" class="secondary" type="button">Aggiungi PDF</button>
+          <input id="merge-files" type="file" accept="application/pdf,.pdf" multiple hidden>
+        </header>
+        <div id="merge-dropzone" class="dropzone merge-dropzone" role="button" tabindex="0" aria-label="Trascina qui più PDF oppure aggiungili dal pulsante in alto">
+          <div class="drop-icon" aria-hidden="true">PDF</div>
+          <strong>Trascina qui i PDF da unire</strong>
+          <p>oppure usa il pulsante <b>Aggiungi PDF</b> in alto</p>
+          <small>I file restano sul tuo dispositivo</small>
+        </div>
+        <div class="controls merge-controls">
+          <div class="selection-summary"><span id="merge-count">Nessun PDF selezionato</span><span>Usa le frecce per cambiare l’ordine</span></div>
+          <ol id="merge-file-list" class="merge-list" aria-label="Ordine dei PDF da unire"></ol>
+          <div class="output-row merge-output-row"><span class="mode-field">Il risultato seguirà l’ordine qui sopra.</span><button id="merge-pdfs" class="primary" type="button" disabled>Unisci PDF</button></div>
+          <section id="merge-results" class="results" hidden aria-live="polite">
+            <div class="results-heading"><div><h2>PDF pronto</h2><p id="merge-result-detail"></p></div></div>
+            <div id="merge-result-list" class="result-list"></div>
+          </section>
+        </div>
+      </section>
       <p id="status" class="status" role="status" aria-live="polite">Elaborazione locale nel browser.</p>
     </section>
-    <p class="privacy"><span aria-hidden="true">●</span> Il documento resta sul dispositivo; anteprima e divisione avvengono interamente in questa scheda.</p>
+    <p class="privacy"><span aria-hidden="true">●</span> I documenti restano sul dispositivo; anteprima, divisione e unione avvengono interamente in questa scheda.</p>
   </main>
-  <footer class="footer"><span>PLPweb</span><span>Dividi PDF in locale</span></footer>
+  <footer class="footer"><span>PLPweb</span><span>Dividi o Unisci PDF in locale</span></footer>
 </body>
 </html>
