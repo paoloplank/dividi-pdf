@@ -23,6 +23,8 @@ let outputUrls = [];
 let mergeFiles = [];
 let mergeOutputUrl = null;
 const mergePreviewCache = new WeakMap();
+const mergePreviewLoading = new WeakSet();
+const mergePreviewErrors = new WeakMap();
 let activeMode = 'split';
 
 function message(text, error = false) {
@@ -53,6 +55,10 @@ function clearMergeResult() {
 function updateMergeList() {
   clearMergeResult();
   mergeFileList.replaceChildren();
+  const previewGrid = $('#merge-preview-pages');
+  previewGrid.replaceChildren();
+  const previewsReady = mergeFiles.every(mergeFile => mergePreviewCache.has(mergeFile) || mergePreviewErrors.has(mergeFile));
+  let finalPageNumber = 1;
   mergeFiles.forEach((mergeFile, index) => {
     const row = document.createElement('li');
     row.className = 'merge-file';
@@ -85,45 +91,43 @@ function updateMergeList() {
       message(mergeFiles.length ? 'Ordine dei PDF aggiornato.' : 'Aggiungi almeno due PDF da unire.');
     });
     actions.append(up, down, remove);
-    const heading = document.createElement('div');
-    heading.className = 'merge-file-heading';
-    heading.append(info, actions);
-    const preview = document.createElement('div');
-    preview.className = 'merge-preview';
-    preview.setAttribute('aria-label', `Anteprima pagine di ${mergeFile.name}`);
-    const previewTitle = document.createElement('strong');
-    previewTitle.className = 'merge-preview-title';
-    previewTitle.textContent = 'Anteprima delle pagine';
-    const pageGrid = document.createElement('div');
-    pageGrid.className = 'merge-preview-pages';
+    row.append(info, actions);
+    mergeFileList.append(row);
+
     const cached = mergePreviewCache.get(mergeFile);
-    if (cached) {
-      previewTitle.textContent = `${cached.length} ${cached.length === 1 ? 'pagina' : 'pagine'} · anteprima`;
+    if (previewsReady && cached) {
       cached.forEach((imageUrl, pageIndex) => {
         const pageCard = document.createElement('div');
         pageCard.className = 'thumb merge-thumb';
         const image = document.createElement('img');
         image.src = imageUrl;
-        image.alt = `Pagina ${pageIndex + 1} di ${mergeFile.name}`;
+        image.alt = `Pagina ${finalPageNumber} del PDF unito, da ${mergeFile.name} pagina ${pageIndex + 1}`;
         const label = document.createElement('span');
-        label.textContent = `Pagina ${pageIndex + 1}`;
+        label.textContent = `Pagina ${finalPageNumber++}`;
         pageCard.append(image, label);
-        pageGrid.append(pageCard);
+        previewGrid.append(pageCard);
       });
-    } else {
-      previewTitle.textContent = 'Creazione anteprima…';
-      renderMergePreview(mergeFile, preview, pageGrid, previewTitle);
-    }
-    preview.append(previewTitle, pageGrid);
-    row.append(heading, preview);
-    mergeFileList.append(row);
+    } else if (!cached && !mergePreviewErrors.has(mergeFile)) renderMergePreview(mergeFile);
   });
+  $('#merge-preview-section').hidden = mergeFiles.length === 0;
+  if (!previewsReady && mergeFiles.length) {
+    const state = document.createElement('p');
+    state.className = 'merge-preview-state';
+    state.textContent = 'Creazione anteprima delle pagine…';
+    previewGrid.append(state);
+  }
+  const unavailable = mergeFiles.filter(mergeFile => mergePreviewErrors.has(mergeFile)).length;
+  $('#merge-preview-count').textContent = previewsReady
+    ? `${finalPageNumber - 1} ${finalPageNumber === 2 ? 'pagina' : 'pagine'} nell’ordine finale${unavailable ? ` · anteprima non disponibile per ${unavailable} PDF` : ''}`
+    : 'Le anteprime si stanno preparando.';
   const count = mergeFiles.length;
   $('#merge-count').textContent = count === 0 ? 'Nessun PDF selezionato' : `${count} ${count === 1 ? 'PDF selezionato' : 'PDF selezionati'}`;
   $('#merge-pdfs').disabled = count < 2;
 }
 
-async function renderMergePreview(mergeFile, container, pageGrid, title) {
+async function renderMergePreview(mergeFile) {
+  if (mergePreviewCache.has(mergeFile) || mergePreviewLoading.has(mergeFile)) return;
+  mergePreviewLoading.add(mergeFile);
   try {
     const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await mergeFile.arrayBuffer()) }).promise;
     const images = [];
@@ -137,22 +141,15 @@ async function renderMergePreview(mergeFile, container, pageGrid, title) {
       images.push(canvas.toDataURL('image/jpeg', 0.78));
     }
     mergePreviewCache.set(mergeFile, images);
-    if (!container.isConnected) return;
-    title.textContent = `${images.length} ${images.length === 1 ? 'pagina' : 'pagine'} · anteprima`;
-    images.forEach((imageUrl, pageIndex) => {
-      const pageCard = document.createElement('div');
-      pageCard.className = 'thumb merge-thumb';
-      const image = document.createElement('img');
-      image.src = imageUrl;
-      image.alt = `Pagina ${pageIndex + 1} di ${mergeFile.name}`;
-      const label = document.createElement('span');
-      label.textContent = `Pagina ${pageIndex + 1}`;
-      pageCard.append(image, label);
-      pageGrid.append(pageCard);
-    });
+    if (mergeFiles.includes(mergeFile)) updateMergeList();
   } catch (error) {
     console.error(error);
-    if (container.isConnected) title.textContent = 'Anteprima non disponibile per questo PDF.';
+    if (mergeFiles.includes(mergeFile)) {
+      mergePreviewErrors.set(mergeFile, `Anteprima non disponibile per ${mergeFile.name}.`);
+      updateMergeList();
+    }
+  } finally {
+    mergePreviewLoading.delete(mergeFile);
   }
 }
 

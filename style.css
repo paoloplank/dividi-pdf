@@ -19,12 +19,13 @@
 .merge-output-row{justify-content:space-between}
 .merge-output-row .mode-field{color:var(--muted);font-weight:500}
 @media(max-width:640px){.tool-tabs{padding:10px 10px 0}.tool-tab{flex:1;padding:0 8px}.merge-file{align-items:flex-start;flex-direction:column}.merge-file-info{width:100%}.merge-file-actions{align-self:flex-end}.merge-output-row{align-items:stretch;flex-direction:column}.merge-output-row .primary{min-height:46px}}
-.merge-file{display:block}
-.merge-file-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.merge-preview{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.merge-preview-title{display:block;margin-bottom:9px;color:var(--muted);font-size:12px;font-weight:650}
-.merge-preview-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:9px;max-height:300px;overflow:auto;padding:2px}
+.merge-preview-section{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:12px;background:#f8fbfd}
+.merge-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.merge-preview-heading h2{margin:0;color:#183e5f;font-size:18px}
+.merge-preview-heading p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.merge-preview-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:9px;max-height:520px;overflow:auto;padding:2px}
 .merge-thumb{padding:6px;cursor:default}
 .merge-thumb img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 5px #0002}
 .merge-thumb span{margin-top:6px;font-size:12px}
-@media(max-width:640px){.merge-file-heading{align-items:flex-start;flex-direction:column}.merge-file-actions{align-self:flex-end}.merge-preview-pages{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));max-height:260px}}
+.merge-preview-state{grid-column:1/-1;margin:4px 0;color:var(--muted);font-size:13px}
+@media(max-width:640px){.merge-preview-section{padding:13px}.merge-preview-pages{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));max-height:420px}}

@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#174a78">
   <meta name="description" content="Dividi o unisci PDF direttamente nel browser. I documenti restano sul tuo dispositivo e non vengono caricati su un server.">
   <title>Dividi o Unisci PDF in locale</title>
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=4">
   <script src="./pdf-lib.min.js" defer></script>
   <script src="./jszip.min.js" defer></script>
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -72,6 +72,10 @@
           <section id="merge-results" class="results" hidden aria-live="polite">
             <div class="results-heading"><div><h2>PDF pronto</h2><p id="merge-result-detail"></p></div></div>
             <div id="merge-result-list" class="result-list"></div>
+          </section>
+          <section id="merge-preview-section" class="merge-preview-section" hidden aria-live="polite">
+            <div class="merge-preview-heading"><div><h2>Anteprima del PDF unito</h2><p id="merge-preview-count">Le anteprime si stanno preparando.</p></div></div>
+            <div id="merge-preview-pages" class="merge-preview-pages" aria-label="Pagine nell’ordine finale"></div>
           </section>
         </div>
       </section>
