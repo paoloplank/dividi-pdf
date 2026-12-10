@@ -22,6 +22,7 @@ let outputFiles = [];
 let outputUrls = [];
 let mergeFiles = [];
 let mergeOutputUrl = null;
+const mergePreviewCache = new WeakMap();
 let activeMode = 'split';
 
 function message(text, error = false) {
@@ -84,12 +85,75 @@ function updateMergeList() {
       message(mergeFiles.length ? 'Ordine dei PDF aggiornato.' : 'Aggiungi almeno due PDF da unire.');
     });
     actions.append(up, down, remove);
-    row.append(info, actions);
+    const heading = document.createElement('div');
+    heading.className = 'merge-file-heading';
+    heading.append(info, actions);
+    const preview = document.createElement('div');
+    preview.className = 'merge-preview';
+    preview.setAttribute('aria-label', `Anteprima pagine di ${mergeFile.name}`);
+    const previewTitle = document.createElement('strong');
+    previewTitle.className = 'merge-preview-title';
+    previewTitle.textContent = 'Anteprima delle pagine';
+    const pageGrid = document.createElement('div');
+    pageGrid.className = 'merge-preview-pages';
+    const cached = mergePreviewCache.get(mergeFile);
+    if (cached) {
+      previewTitle.textContent = `${cached.length} ${cached.length === 1 ? 'pagina' : 'pagine'} · anteprima`;
+      cached.forEach((imageUrl, pageIndex) => {
+        const pageCard = document.createElement('div');
+        pageCard.className = 'thumb merge-thumb';
+        const image = document.createElement('img');
+        image.src = imageUrl;
+        image.alt = `Pagina ${pageIndex + 1} di ${mergeFile.name}`;
+        const label = document.createElement('span');
+        label.textContent = `Pagina ${pageIndex + 1}`;
+        pageCard.append(image, label);
+        pageGrid.append(pageCard);
+      });
+    } else {
+      previewTitle.textContent = 'Creazione anteprima…';
+      renderMergePreview(mergeFile, preview, pageGrid, previewTitle);
+    }
+    preview.append(previewTitle, pageGrid);
+    row.append(heading, preview);
     mergeFileList.append(row);
   });
   const count = mergeFiles.length;
   $('#merge-count').textContent = count === 0 ? 'Nessun PDF selezionato' : `${count} ${count === 1 ? 'PDF selezionato' : 'PDF selezionati'}`;
   $('#merge-pdfs').disabled = count < 2;
+}
+
+async function renderMergePreview(mergeFile, container, pageGrid, title) {
+  try {
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await mergeFile.arrayBuffer()) }).promise;
+    const images = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const viewport = page.getViewport({ scale: 0.22 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      images.push(canvas.toDataURL('image/jpeg', 0.78));
+    }
+    mergePreviewCache.set(mergeFile, images);
+    if (!container.isConnected) return;
+    title.textContent = `${images.length} ${images.length === 1 ? 'pagina' : 'pagine'} · anteprima`;
+    images.forEach((imageUrl, pageIndex) => {
+      const pageCard = document.createElement('div');
+      pageCard.className = 'thumb merge-thumb';
+      const image = document.createElement('img');
+      image.src = imageUrl;
+      image.alt = `Pagina ${pageIndex + 1} di ${mergeFile.name}`;
+      const label = document.createElement('span');
+      label.textContent = `Pagina ${pageIndex + 1}`;
+      pageCard.append(image, label);
+      pageGrid.append(pageCard);
+    });
+  } catch (error) {
+    console.error(error);
+    if (container.isConnected) title.textContent = 'Anteprima non disponibile per questo PDF.';
+  }
 }
 
 function moveMergeFile(index, direction) {
