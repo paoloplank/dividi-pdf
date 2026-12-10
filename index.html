@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174a78">
+  <meta name="description" content="Scegli le pagine dall’anteprima oppure scrivi numeri e intervalli. Il documento viene elaborato in questa scheda: non viene caricato sul server.">
+  <title>Dividi PDF in locale</title>
+  <link rel="stylesheet" href="./style.css?v=1">
+  <script src="./pdf-lib.min.js" defer></script>
+  <script src="./jszip.min.js" defer></script>
+  <script type="module" src="./app.js?v=1"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="PLPweb, Dividi PDF in locale">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <span class="brand-name">PLPweb</span>
+    </a>
+    <span class="local-badge"><span aria-hidden="true"></span> Elaborazione locale</span>
+  </header>
+  <main class="page-shell">
+    <section class="welcome">
+      <p class="eyebrow">STRUMENTO PDF</p>
+      <h1>Dividi PDF in locale</h1>
+      <p class="intro">Scegli le pagine dall’anteprima oppure scrivi numeri e intervalli. Il documento viene elaborato in questa scheda: non viene caricato sul server.</p>
+    </section>
+    <section class="workspace" aria-label="Strumento per dividere PDF">
+      <header class="filebar">
+        <div class="file-info"><span class="file-mark" aria-hidden="true">PDF</span><div><strong id="file-name">Nessun PDF selezionato</strong><small id="file-details">Scegli un documento per iniziare</small></div></div>
+        <button id="choose-file" class="secondary" type="button">Scegli PDF</button>
+        <input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden>
+      </header>
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Trascina un PDF qui oppure scegli un PDF dal pulsante in alto">
+        <div class="drop-icon" aria-hidden="true">PDF</div>
+        <strong>Trascina qui il PDF</strong>
+        <p>oppure usa il pulsante <b>Scegli PDF</b> in alto</p>
+        <small>Il file resta sul tuo dispositivo</small>
+      </div>
+      <div id="controls" class="controls" hidden>
+        <div class="control-row">
+          <div class="range-field"><label for="page-ranges">Pagine o intervalli</label><input id="page-ranges" type="text" inputmode="numeric" placeholder="es. 1-3, 5, 8-10" aria-describedby="range-help"><small id="range-help">Usa virgole per separare pagine o intervalli. L’anteprima si aggiorna alla selezione.</small></div>
+          <div class="quick-actions"><button id="select-all" class="text-button" type="button">Tutte</button><button id="select-none" class="text-button" type="button">Nessuna</button></div>
+        </div>
+        <div class="selection-summary"><span id="selection-count">0 pagine selezionate</span><span id="page-count">0 pagine nel documento</span></div>
+        <div id="thumbnails" class="thumbnails" aria-label="Anteprima delle pagine PDF"></div>
+        <div class="output-row"><label class="mode-field" for="split-mode">Crea un PDF per</label><select id="split-mode"><option value="pages">ogni singola pagina selezionata</option><option value="ranges">ogni pagina o intervallo indicato</option><option value="all">tutte le pagine selezionate insieme</option></select><button id="split" class="primary" type="button">Crea PDF</button></div>
+        <section id="results" class="results" hidden aria-live="polite"><div class="results-heading"><div><h2>PDF pronti</h2><p id="results-count"></p></div><button id="download-zip" class="secondary" type="button">Scarica anche come ZIP</button></div><div id="result-list" class="result-list"></div></section>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Elaborazione locale nel browser.</p>
+    </section>
+    <p class="privacy"><span aria-hidden="true">●</span> Il documento resta sul dispositivo; anteprima e divisione avvengono interamente in questa scheda.</p>
+  </main>
+  <footer class="footer"><span>PLPweb</span><span>Dividi PDF in locale</span></footer>
+</body>
+</html>
