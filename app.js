@@ -35,13 +35,18 @@ function message(text, error = false) {
 function setMode(mode) {
   activeMode = mode;
   const isSplit = mode === 'split';
+  const isMerge = mode === 'merge';
+  const isMarkdown = mode === 'markdown';
   $('#split-tab').classList.toggle('active', isSplit);
   $('#split-tab').setAttribute('aria-selected', String(isSplit));
-  $('#merge-tab').classList.toggle('active', !isSplit);
-  $('#merge-tab').setAttribute('aria-selected', String(!isSplit));
+  $('#merge-tab').classList.toggle('active', isMerge);
+  $('#merge-tab').setAttribute('aria-selected', String(isMerge));
+  $('#markdown-tab').classList.toggle('active', isMarkdown);
+  $('#markdown-tab').setAttribute('aria-selected', String(isMarkdown));
   $('#split-panel').hidden = !isSplit;
-  $('#merge-panel').hidden = isSplit;
-  message(isSplit ? 'Modalità Dividi PDF. Il documento resta sul tuo dispositivo.' : 'Modalità Unisci PDF. I documenti restano sul tuo dispositivo.');
+  $('#merge-panel').hidden = !isMerge;
+  $('#markdown-panel').hidden = !isMarkdown;
+  message(isSplit ? 'Modalità Dividi PDF. Il documento resta sul tuo dispositivo.' : isMerge ? 'Modalità Unisci PDF. I documenti restano sul tuo dispositivo.' : 'Modalità PDF in Markdown. Il documento resta sul tuo dispositivo.');
 }
 
 function clearMergeResult() {
@@ -382,6 +387,7 @@ dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || eve
 input.addEventListener('change', () => loadFile(input.files?.[0]));
 $('#split-tab').addEventListener('click', () => setMode('split'));
 $('#merge-tab').addEventListener('click', () => setMode('merge'));
+$('#markdown-tab').addEventListener('click', () => setMode('markdown'));
 $('#choose-merge-files').addEventListener('click', () => mergeInput.click());
 mergeDropzone.addEventListener('click', () => mergeInput.click());
 mergeDropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); mergeInput.click(); } });
@@ -405,7 +411,7 @@ $('#download-zip').addEventListener('click', async () => {
 
 let dragDepth = 0;
 function containsFiles(event) { return Array.from(event.dataTransfer?.types || []).includes('Files'); }
-function activeDropzone() { return activeMode === 'merge' ? mergeDropzone : dropzone; }
+function activeDropzone() { return activeMode === 'merge' ? mergeDropzone : activeMode === 'markdown' ? markdownPdfPreview : dropzone; }
 document.addEventListener('dragenter', event => {
   if (!containsFiles(event)) return;
   event.preventDefault(); dragDepth++; activeDropzone().classList.add('dragover');
@@ -424,8 +430,253 @@ document.addEventListener('drop', event => {
   event.preventDefault(); dragDepth = 0; activeDropzone().classList.remove('dragover');
   const droppedFiles = Array.from(event.dataTransfer.files || []);
   if (activeMode === 'merge') addMergeFiles(droppedFiles);
+  else if (activeMode === 'markdown') setMarkdownFile(droppedFiles.find(candidate => candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf')));
   else {
     const droppedFile = droppedFiles.find(candidate => candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf'));
     if (droppedFile) loadFile(droppedFile); else message('Trascina un file PDF.', true);
   }
 });
+
+const markdownFileInput = $('#markdown-file');
+const markdownPdfPreview = $('#markdown-pdf-preview');
+const markdownFileName = $('#markdown-file-name');
+const markdownFileDetails = $('#markdown-file-details');
+const markdownConvertButton = $('#markdown-convert');
+const markdownCopyButton = $('#markdown-copy');
+const markdownSaveButton = $('#markdown-save');
+const markdownOutput = $('#markdown-output');
+const markdownOutputPane = $('#markdown-output-pane');
+const markdownRendered = $('#markdown-preview');
+const markdownEmptyPreview = markdownPdfPreview.querySelector('.markdown-empty');
+const markdownEmptyOutput = $('#markdown-empty');
+const markdownPageCount = $('#markdown-page-count');
+const markdownSourceButton = $('#markdown-source-button');
+const markdownPreviewButton = $('#markdown-preview-button');
+const markdownSyncButton = $('#markdown-sync');
+let markdownFile = null;
+let markdownFilename = 'documento.md';
+let markdownSyncEnabled = true;
+let markdownSyncing = false;
+
+function clearMarkdownResult() {
+  markdownPdfPreview.querySelectorAll('.markdown-page').forEach(page => page.remove());
+  markdownEmptyPreview.hidden = false;
+  markdownEmptyOutput.hidden = false;
+  markdownPageCount.textContent = '— pagine';
+  markdownOutput.value = '';
+  markdownOutput.disabled = true;
+  markdownRendered.innerHTML = '';
+  markdownRendered.hidden = true;
+  markdownOutput.hidden = false;
+  markdownSourceButton.classList.add('active');
+  markdownSourceButton.setAttribute('aria-pressed', 'true');
+  markdownPreviewButton.classList.remove('active');
+  markdownPreviewButton.setAttribute('aria-pressed', 'false');
+  markdownCopyButton.disabled = true;
+  markdownSaveButton.disabled = true;
+}
+
+function setMarkdownFile(candidate) {
+  if (!candidate) return;
+  const isPdf = candidate.type === 'application/pdf' || candidate.name.toLowerCase().endsWith('.pdf');
+  if (!isPdf) {
+    markdownFile = null;
+    markdownFileName.textContent = 'File non valido';
+    markdownFileDetails.textContent = 'Seleziona un documento PDF';
+    markdownConvertButton.disabled = true;
+    clearMarkdownResult();
+    message('Scegli un file con estensione PDF.', true);
+    return;
+  }
+  markdownFile = candidate;
+  markdownFileName.textContent = candidate.name;
+  markdownFileDetails.textContent = `PDF · ${(candidate.size / 1024 / 1024).toFixed(2)} MB · locale`;
+  markdownConvertButton.disabled = false;
+  clearMarkdownResult();
+  markdownEmptyPreview.querySelector('strong').textContent = 'PDF pronto per la conversione';
+  markdownEmptyPreview.querySelector('span:not(.markdown-empty-icon)').textContent = 'Seleziona “Converti” per visualizzare il documento e il testo affiancati.';
+  message('PDF pronto. Seleziona “Converti” per estrarre il testo.');
+  markdownFileInput.value = '';
+}
+
+$('#choose-markdown-file').addEventListener('click', () => markdownFileInput.click());
+$('#choose-markdown-file-empty').addEventListener('click', () => markdownFileInput.click());
+markdownFileInput.addEventListener('change', () => setMarkdownFile(markdownFileInput.files?.[0]));
+
+function escapeMarkdownHtml(value) {
+  return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+function inlineMarkdown(value) {
+  return escapeMarkdownHtml(value)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>');
+}
+
+function renderMarkdown(markdown) {
+  const lines = markdown.split(/\r?\n/);
+  const blocks = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) { index += 1; continue; }
+    if (line.startsWith('```')) {
+      const codeLines = [];
+      index += 1;
+      while (index < lines.length && !lines[index].startsWith('```')) codeLines.push(lines[index++]);
+      index += 1;
+      blocks.push(`<pre><code>${escapeMarkdownHtml(codeLines.join('\n'))}</code></pre>`);
+      continue;
+    }
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      blocks.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`);
+      index += 1;
+      continue;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      const items = [];
+      while (index < lines.length && /^[-*]\s+/.test(lines[index])) items.push(`<li>${inlineMarkdown(lines[index++].replace(/^[-*]\s+/, ''))}</li>`);
+      blocks.push(`<ul>${items.join('')}</ul>`);
+      continue;
+    }
+    const paragraph = [line];
+    index += 1;
+    while (index < lines.length && lines[index].trim() && !/^(#{1,6}\s|```|[-*]\s+)/.test(lines[index])) paragraph.push(lines[index++]);
+    blocks.push(`<p>${paragraph.map(inlineMarkdown).join('<br>')}</p>`);
+  }
+  return blocks.join('');
+}
+
+function setMarkdownView(showSource) {
+  markdownOutput.hidden = !showSource;
+  markdownRendered.hidden = showSource;
+  markdownSourceButton.classList.toggle('active', showSource);
+  markdownSourceButton.setAttribute('aria-pressed', String(showSource));
+  markdownPreviewButton.classList.toggle('active', !showSource);
+  markdownPreviewButton.setAttribute('aria-pressed', String(!showSource));
+}
+
+markdownSourceButton.addEventListener('click', () => setMarkdownView(true));
+markdownPreviewButton.addEventListener('click', () => {
+  markdownRendered.innerHTML = renderMarkdown(markdownOutput.value);
+  setMarkdownView(false);
+});
+markdownOutput.addEventListener('input', () => {
+  if (!markdownRendered.hidden) markdownRendered.innerHTML = renderMarkdown(markdownOutput.value);
+});
+
+function syncMarkdownScroll(source, target) {
+  if (!markdownSyncEnabled || markdownSyncing) return;
+  markdownSyncing = true;
+  const sourceMax = source.scrollHeight - source.clientHeight;
+  const targetMax = target.scrollHeight - target.clientHeight;
+  target.scrollTop = sourceMax > 0 ? (source.scrollTop / sourceMax) * Math.max(0, targetMax) : 0;
+  requestAnimationFrame(() => { markdownSyncing = false; });
+}
+
+markdownPdfPreview.addEventListener('scroll', () => syncMarkdownScroll(markdownPdfPreview, markdownRendered.hidden ? markdownOutput : markdownOutputPane), { passive: true });
+markdownOutput.addEventListener('scroll', () => syncMarkdownScroll(markdownOutput, markdownPdfPreview), { passive: true });
+markdownOutputPane.addEventListener('scroll', () => {
+  if (!markdownRendered.hidden) syncMarkdownScroll(markdownOutputPane, markdownPdfPreview);
+}, { passive: true });
+markdownSyncButton.addEventListener('click', () => {
+  markdownSyncEnabled = !markdownSyncEnabled;
+  markdownSyncButton.setAttribute('aria-pressed', String(markdownSyncEnabled));
+});
+
+async function renderMarkdownPdfPage(pdf, pageNumber) {
+  const page = await pdf.getPage(pageNumber);
+  const baseViewport = page.getViewport({ scale: 1 });
+  const scale = Math.min(1.25, Math.max(.4, (markdownPdfPreview.clientWidth - 36) / baseViewport.width));
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  const viewport = page.getViewport({ scale: scale * ratio });
+  const frame = document.createElement('div');
+  frame.className = 'markdown-page';
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-label', `Pagina PDF ${pageNumber}`);
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  canvas.style.width = `${viewport.width / ratio}px`;
+  canvas.style.height = `${viewport.height / ratio}px`;
+  frame.append(canvas);
+  const label = document.createElement('div');
+  label.className = 'markdown-page-label';
+  label.textContent = `Pagina ${pageNumber}`;
+  frame.append(label);
+  markdownPdfPreview.append(frame);
+  await page.render({ canvasContext: canvas.getContext('2d', { alpha: false }), viewport }).promise;
+  const content = await page.getTextContent();
+  const lines = [];
+  let currentLine = '';
+  for (const item of content.items) {
+    if (!('str' in item)) continue;
+    const text = item.str.replace(/\s+/g, ' ').trim();
+    if (text) currentLine += `${currentLine ? ' ' : ''}${text}`;
+    if (item.hasEOL && currentLine) { lines.push(currentLine); currentLine = ''; }
+  }
+  if (currentLine) lines.push(currentLine);
+  return lines.join('\n').trim();
+}
+
+markdownConvertButton.addEventListener('click', async () => {
+  if (!markdownFile) return;
+  markdownConvertButton.disabled = true;
+  markdownCopyButton.disabled = true;
+  markdownSaveButton.disabled = true;
+  clearMarkdownResult();
+  markdownEmptyPreview.hidden = true;
+  markdownEmptyOutput.hidden = true;
+  message('Apertura del PDF nel browser…');
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await markdownFile.arrayBuffer()) }).promise;
+    const sections = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      message(`Lettura e anteprima · pagina ${pageNumber} di ${pdf.numPages}…`);
+      const text = await renderMarkdownPdfPage(pdf, pageNumber);
+      if (text) sections.push(`## Pagina ${pageNumber}\n\n${text}`);
+    }
+    markdownPageCount.textContent = `${pdf.numPages} ${pdf.numPages === 1 ? 'pagina' : 'pagine'}`;
+    if (!sections.length) {
+      message('Anteprima pronta, ma non è stato trovato testo selezionabile. Il documento potrebbe contenere solo immagini.', true);
+      return;
+    }
+    const baseName = markdownFile.name.replace(/\.pdf$/i, '').trim() || 'documento';
+    markdownFilename = `${baseName}.md`;
+    markdownOutput.value = `# ${baseName}\n\n${sections.join('\n\n')}`;
+    markdownOutput.disabled = false;
+    markdownRendered.innerHTML = renderMarkdown(markdownOutput.value);
+    setMarkdownView(true);
+    markdownCopyButton.disabled = false;
+    markdownSaveButton.disabled = false;
+    message('Conversione completata · documento e testo restano in questa scheda del browser.');
+  } catch (error) {
+    console.error('Errore nella lettura locale del PDF', error);
+    message('Impossibile leggere il PDF. Verifica che il file non sia danneggiato o protetto da password.', true);
+  } finally {
+    markdownConvertButton.disabled = !markdownFile;
+  }
+});
+
+markdownCopyButton.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(markdownOutput.value);
+  } catch {
+    markdownOutput.focus();
+    markdownOutput.select();
+    document.execCommand('copy');
+  }
+  message('Markdown copiato negli appunti.');
+});
+
+markdownSaveButton.addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([markdownOutput.value], { type: 'text/markdown;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = markdownFilename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
