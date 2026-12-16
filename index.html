@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#174a78">
-  <meta name="description" content="Dividi o unisci PDF direttamente nel browser. I documenti restano sul tuo dispositivo e non vengono caricati su un server.">
-  <title>Dividi o Unisci PDF in locale</title>
-  <link rel="stylesheet" href="./style.css?v=5">
+  <meta name="description" content="Dividi, unisci e converti PDF in Markdown direttamente nel browser. I documenti restano sul tuo dispositivo.">
+  <title>Strumenti PDF in locale | PLPweb</title>
+  <link rel="stylesheet" href="./style.css?v=6">
   <script src="./pdf-lib.min.js" defer></script>
   <script src="./jszip.min.js" defer></script>
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="PLPweb, Dividi PDF in locale">
+    <a class="brand" href="./" aria-label="PLPweb, strumenti PDF in locale">
       <img class="brand-logo" src="./logo-plpweb-app-174x58.png" srcset="./logo-plpweb-app-348x116.png 2x, ./logo-plpweb-app-696x232.png 4x" alt="PLPweb.app" width="174" height="58">
     </a>
     <span class="local-badge"><span aria-hidden="true"></span> Elaborazione locale</span>
@@ -21,13 +21,14 @@
   <main class="page-shell">
     <section class="welcome">
       <p class="eyebrow">STRUMENTO PDF</p>
-      <h1>Dividi o Unisci PDF in locale</h1>
-      <p class="intro">Separa le pagine che ti servono o combina più documenti in un unico PDF. Tutto viene elaborato in questa scheda: i file non vengono caricati su un server.</p>
+      <h1>Strumenti PDF in locale</h1>
+      <p class="intro">Separa le pagine, combina più documenti o converti un PDF in Markdown. Tutto viene elaborato in questa scheda: i file non vengono caricati su un server.</p>
     </section>
-    <section class="workspace" aria-label="Strumento PDF">
+    <section class="workspace" aria-label="Strumenti PDF">
       <div class="tool-tabs" role="tablist" aria-label="Operazione PDF">
         <button id="split-tab" class="tool-tab active" type="button" role="tab" aria-selected="true" aria-controls="split-panel">Dividi PDF</button>
         <button id="merge-tab" class="tool-tab" type="button" role="tab" aria-selected="false" aria-controls="merge-panel">Unisci PDF</button>
+        <button id="markdown-tab" class="tool-tab" type="button" role="tab" aria-selected="false" aria-controls="markdown-panel">PDF in Markdown</button>
       </div>
       <section id="split-panel" class="tool-panel" role="tabpanel" aria-labelledby="split-tab">
       <header class="filebar">
@@ -78,11 +79,35 @@
           </section>
         </div>
       </section>
+      <section id="markdown-panel" class="tool-panel" role="tabpanel" aria-labelledby="markdown-tab" hidden>
+        <header class="filebar markdown-filebar">
+          <div class="file-info"><span class="file-mark markdown-mark" aria-hidden="true">PDF</span><div><strong id="markdown-file-name">Nessun PDF selezionato</strong><small id="markdown-file-details">Scegli un documento per iniziare</small></div></div>
+          <button id="choose-markdown-file" class="secondary" type="button">Scegli PDF</button>
+          <input id="markdown-file" type="file" accept="application/pdf,.pdf" hidden>
+        </header>
+        <div class="markdown-toolbar">
+          <span id="markdown-page-count">— pagine</span>
+          <button id="markdown-sync" class="sync-button" type="button" aria-pressed="true"><span aria-hidden="true">↕</span> Scorrimento sincronizzato</button>
+          <div class="markdown-actions"><button id="markdown-convert" class="primary" type="button" disabled>Converti</button><button id="markdown-copy" class="secondary" type="button" disabled>Copia</button><button id="markdown-save" class="secondary" type="button" disabled>Scarica .md</button></div>
+        </div>
+        <div class="markdown-workspace">
+          <section class="markdown-pane" aria-labelledby="source-title">
+            <div class="markdown-pane-heading"><h2 id="source-title">PDF originale</h2><span>Resta sul dispositivo</span></div>
+            <div id="markdown-pdf-preview" class="markdown-scroll pdf-preview"><div class="markdown-empty"><span class="markdown-empty-icon">↑</span><strong>Apri o trascina qui un PDF</strong><span>Il file viene letto solo in questa scheda del browser.</span><button id="choose-markdown-file-empty" class="secondary" type="button">Scegli PDF</button></div></div>
+          </section>
+          <section class="markdown-pane" aria-labelledby="markdown-title">
+            <div class="markdown-pane-heading"><h2 id="markdown-title">Markdown</h2><div class="markdown-view-switch" role="group" aria-label="Visualizzazione Markdown"><button id="markdown-source-button" class="active" type="button" aria-pressed="true">Markdown</button><button id="markdown-preview-button" type="button" aria-pressed="false">Anteprima</button></div></div>
+            <div id="markdown-output-pane" class="markdown-scroll markdown-output-pane"><textarea id="markdown-output" spellcheck="false" placeholder="Il testo estratto apparirà qui…" disabled aria-label="Testo Markdown estratto dal PDF"></textarea><article id="markdown-preview" class="markdown-rendered" hidden></article><div id="markdown-empty" class="markdown-empty"><span class="markdown-empty-icon">MD</span><strong>Il Markdown apparirà qui</strong><span>Converti un PDF per vedere e modificare il testo estratto.</span></div></div>
+          </section>
+        </div>
+        <p class="markdown-privacy">I file non vengono inviati a server o servizi esterni.</p>
+      </section>
       <p id="status" class="status" role="status" aria-live="polite">Elaborazione locale nel browser.</p>
     </section>
-    <p class="privacy"><span aria-hidden="true">●</span> I documenti restano sul dispositivo; anteprima, divisione e unione avvengono interamente in questa scheda.</p>
+    <p class="privacy"><span aria-hidden="true">●</span> I documenti restano sul dispositivo; anteprima, divisione, unione e conversione avvengono interamente in questa scheda.</p>
   </main>
-  <footer class="footer"><span>PLPweb</span><span>Dividi o Unisci PDF in locale</span></footer>
+  <footer class="footer"><span>PLPweb</span><span>Strumenti PDF in locale</span></footer>
 </body>
 </html>
+
 
