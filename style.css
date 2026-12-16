@@ -46,7 +46,7 @@
 .markdown-pane-heading h2{margin:0;font-size:13px}
 .markdown-pane-heading>span{color:var(--muted);font-size:10px;white-space:nowrap}
 .markdown-scroll{position:relative;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
-.markdown-pdf-preview{padding:14px;background:#f3f5f6}
+.markdown-pdf-preview{padding:14px;background:linear-gradient(145deg,#f8fbfd,#f0f6fa)}
 .markdown-pdf-preview.dragover{outline:2px dashed var(--blue);outline-offset:-8px;background:#e5f1f8}
 .markdown-page{width:max-content;max-width:100%;margin:0 auto 15px;background:#fff;box-shadow:0 2px 9px #172e4321}
 .markdown-page canvas{display:block;max-width:100%;height:auto}
@@ -69,4 +69,5 @@
 .markdown-view-switch button.active{background:#fff;color:var(--blue-dark);box-shadow:0 1px 3px #173b3518}
 .markdown-privacy{margin:0;padding:9px 16px 13px;color:var(--muted);font-size:11px}
 @media(max-width:700px){.tool-tabs{gap:4px;padding-right:8px;padding-left:8px}.tool-tab{min-height:42px;padding:0 7px;font-size:12px}.markdown-toolbar{padding:8px 10px;gap:7px;flex-wrap:wrap}.markdown-actions{gap:4px}.markdown-actions button{padding:5px 8px;font-size:10px}.markdown-workspace{height:auto;min-height:0;display:flex;flex-direction:column}.markdown-pane{height:52vh;min-height:320px}.markdown-pane+.markdown-pane{border-top:1px solid var(--line);border-left:0}.markdown-pane-heading{padding:7px 10px}.markdown-output-pane textarea{padding:14px;font-size:11px}.markdown-rendered{padding:14px;font-size:12px}.markdown-privacy{padding:8px 11px 11px}}
+
 
